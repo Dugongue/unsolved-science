@@ -145,8 +145,8 @@ theorem polynomial_of_integral_rational_values (S : Set ℕ) (f : ℕ → ℚ)
     linarith only [h]
   have ht : Tendsto (fun q : ℕ => (d : ℚ) *
       (R.eval (q : ℚ) / B.eval (q : ℚ))) atTop (𝓝 0) := by
-    simpa using ((R.div_tendsto_atTop_zero_of_degree_lt B hdeg).comp
-      (tendsto_natCast_atTop_atTop (R := ℚ))).const_mul (d : ℚ)
+    have hquot := Polynomial.div_tendsto_atTop_zero_of_degree_lt (P := R) (Q := B) hdeg
+    simpa using (hquot.comp (tendsto_natCast_atTop_atTop (R := ℚ))).const_mul (d : ℚ)
   have hevent : ∀ᶠ q : ℕ in atTop,
       |(d : ℚ) * (R.eval (q : ℚ) / B.eval (q : ℚ))| < 1 := by
     have hh : Set.Ioo (-1 : ℚ) 1 ∈ 𝓝 0 := Ioo_mem_nhds (by norm_num) zero_lt_one
@@ -1082,7 +1082,12 @@ theorem mem_unitAlgebraMap_range_iff {K E : Type*} [Field K] [Finite K]
     let f : K[X] := X ^ q - X
     have hq : 1 < q := Fintype.one_lt_card
     have hq' : q - 1 + 1 = q := by omega
-    have f0 : f ≠ 0 := FiniteField.X_pow_card_sub_X_ne_zero K hq
+    have f0 : f ≠ 0 := by
+      intro hf
+      have heq : (X : K[X]) ^ q = X := sub_eq_zero.mp hf
+      have hdegrees := congrArg Polynomial.natDegree heq
+      rw [Polynomial.natDegree_pow, Polynomial.natDegree_X, mul_one] at hdegrees
+      exact (ne_of_gt hq) hdegrees
     have fs : f.Splits := by
       have h := (FiniteField.isSplittingField_sub K K).splits
       simpa [f, q] using h
@@ -1105,7 +1110,11 @@ theorem dvd_unitCard_of_splits_rootsOfUnity {E : Type*} [Field E] [Finite E]
     (hsep : ((X : E[X]) ^ m - C 1).Separable) :
     m ∣ Nat.card Eˣ := by
   let f : E[X] := X ^ m - C 1
-  have hf : f.natDegree = m := natDegree_X_pow_sub_C
+  have hf : f.natDegree = m := by
+    change ((X : E[X]) ^ m - C 1).natDegree = m
+    rw [natDegree_sub_eq_left_of_natDegree_lt]
+    · simp
+    · simpa using (NeZero.pos m)
   have hcard : Nat.card {x // x ∈ nthRoots m (1 : E)} = m := by
     classical
     let e : {x // x ∈ nthRoots m (1 : E)} ≃ (f.rootSet E) :=
@@ -4242,8 +4251,7 @@ theorem cycleAtom_eval {G : Type*} [CommGroup G] (q : ℕ)
     evalMonomial q x (A.expRows (A.cycleAtom c)) =
       x (A.rootVar c) ^ A.length c / ∏ i ∈ A.cycleRows c, x (A.rowVar i) := by
   classical
-  change evalMonomial q x (Pi.single (A.rootVar c) (Polynomial.C (A.length c : ℤ)) -
-    ∑ i ∈ A.cycleRows c, Pi.single (A.rowVar i) 1) = _
+  simp only [expRows]
   rw [evalMonomial_sub, evalMonomial_single, Polynomial.eval_C, zpow_natCast, evalMonomial_sum]
   congr 1
   apply Finset.prod_congr rfl
