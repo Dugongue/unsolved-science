@@ -218,7 +218,7 @@ def affineClosure (S : Set (ι → K)) : Set (ι → K) :=
   {x | ∀ f : MvPolynomial ι K, (∀ y ∈ S, eval y f = 0) → eval x f = 0}
 
 /-- The closure of the image of a polynomial map. -/
-def polynomialImageClosure (F : ι → MvPolynomial σ K) : Set (ι → K) :=
+noncomputable def polynomialImageClosure (F : ι → MvPolynomial σ K) : Set (ι → K) :=
   affineClosure (Set.range (imagePoint F))
 
 theorem eval_pullback (F : ι → MvPolynomial σ K) (u : σ → K) (f : MvPolynomial ι K) :
@@ -290,7 +290,7 @@ namespace GraphData
 variable {V E : Type*} (G : GraphData V E) [Fintype V] [Fintype E]
 
 /-- The Zariski closure of the tensors obtained by arbitrary local maps. -/
-def network (K : Type*) [Field K] : Set (G.OutputIndex → K) :=
+noncomputable def network (K : Type*) [Field K] : Set (G.OutputIndex → K) :=
   affineClosure (Set.range (G.applyLocalMaps (K := K)))
 
 theorem network_eq_polynomialImageClosure (K : Type*) [Field K] :
@@ -359,7 +359,7 @@ theorem bind₁_isWeightedHomogeneous (F : ι → MvPolynomial σ K)
   rw [f.as_sum, map_sum]
   refine MvPolynomial.IsWeightedHomogeneous.sum _ _ _ (fun m hm => ?_)
   have hq : m.degree = q := by rw [Finsupp.degree_eq_weight_one]; exact hf (mem_support_iff.mp hm)
-  simpa only [hq] using bind₁_monomial_isWeightedHomogeneous F w hF m (coeff m f)
+  simpa only [hq] using bind₁_monomial_isWeightedHomogeneous F w hF m (f.coeff m)
 
 theorem bind₁_homogeneousComponent (F : ι → MvPolynomial σ K)
     (w : σ → ℕ) (hF : ∀ i, (F i).IsWeightedHomogeneous w 1) (q : ℕ) (f : MvPolynomial ι K) :
@@ -370,7 +370,7 @@ theorem bind₁_homogeneousComponent (F : ι → MvPolynomial σ K)
   simp only [map_sum]
   apply Finset.sum_congr rfl
   intro m _
-  have H := bind₁_monomial_isWeightedHomogeneous F w hF m (coeff m f)
+  have H := bind₁_monomial_isWeightedHomogeneous F w hF m (f.coeff m)
   by_cases h : m.degree = q
   · simp [h, MvPolynomial.IsWeightedHomogeneous.weightedHomogeneousComponent_same (h ▸ H)]
   · simp [h, MvPolynomial.IsWeightedHomogeneous.weightedHomogeneousComponent_ne q H (Ne.symm h)]
@@ -2511,18 +2511,18 @@ theorem degreeCombination_isHomogeneous (q : ℕ) (x : DegreeMonomial ι q → K
   exact isHomogeneous_monomial _ m.2
 
 theorem degreeCombination_eq_of_homogeneous (q : ℕ) (f : MvPolynomial ι K) (hf : f.IsHomogeneous q) :
-    degreeCombination q (fun m => coeff m.1 f) = f := by
+    degreeCombination q (fun m => f.coeff m.1) = f := by
   classical
   ext m
   rw [degreeCombination_apply, coeff_sum]
   by_cases h : m.degree = q
   · rw [Finset.sum_eq_single (⟨m,h⟩ : DegreeMonomial ι q)]
-    · simp
+    · simp [MvPolynomial.coeff_monomial]
     · intro n _ hn
       have hn' : n.1 ≠ m := fun he => hn (Subtype.ext he)
       simp [coeff_monomial,hn']
     · simp
-  · have hc : coeff m f = 0 := by
+  · have hc : f.coeff m = 0 := by
       by_contra hc
       apply h
       rw [Finsupp.degree_eq_weight_one]
@@ -2570,15 +2570,15 @@ theorem degreeCoefficientRows_weight (F : ι → MvPolynomial σ K) (q e : ℕ)
 the chosen finite set of parameter monomials as rows. -/
 noncomputable def degreeCoefficientMatrixOn (F : ι → MvPolynomial σ K) (q : ℕ)
     (rows : Finset (σ →₀ ℕ)) : Matrix rows (DegreeMonomial ι q) K :=
-  fun r m => coeff r.1 (degreeSubstitutionColumn F q m)
+  fun r m => (degreeSubstitutionColumn F q m).coeff r.1
 
 noncomputable abbrev degreeCoefficientMatrix (F : ι → MvPolynomial σ K) (q : ℕ) :=
   degreeCoefficientMatrixOn F q (degreeCoefficientRows F q)
 
 private theorem degreeSubstitutionCombination_coeff (F : ι → MvPolynomial σ K) (q : ℕ)
     (x : DegreeMonomial ι q → K) (r : σ →₀ ℕ) :
-    coeff r (bind₁ F (degreeCombination q x)) =
-      ∑ m, coeff r (degreeSubstitutionColumn F q m) * x m := by
+    (bind₁ F (degreeCombination q x)).coeff r =
+      ∑ m, (degreeSubstitutionColumn F q m).coeff r * x m := by
   classical
   rw [degreeCombination_apply, map_sum, coeff_sum]
   apply Finset.sum_congr rfl
@@ -2595,20 +2595,20 @@ theorem degreeCoefficientMatrixOn_mulVec_eq_zero_iff (F : ι → MvPolynomial σ
   constructor
   · intro h
     ext r
-    rw [degreeSubstitutionCombination_coeff, coeff_zero]
+    rw [degreeSubstitutionCombination_coeff, show (0 : MvPolynomial σ K).coeff r = 0 from rfl]
     by_cases hr : r ∈ rows
     · exact congrFun h ⟨r,hr⟩
     · apply Finset.sum_eq_zero
       intro m _
-      have hzero : coeff r (degreeSubstitutionColumn F q m) = 0 := by
+      have hzero : (degreeSubstitutionColumn F q m).coeff r = 0 := by
         apply notMem_support_iff.mp
         intro hm
         exact hr (hrows m hm)
       rw [hzero,zero_mul]
   · intro h
     funext r
-    change (∑ m, coeff r.1 (degreeSubstitutionColumn F q m) * x m) = 0
-    rw [← degreeSubstitutionCombination_coeff,h,coeff_zero]
+    change (∑ m, (degreeSubstitutionColumn F q m).coeff r.1 * x m) = 0
+    rw [← degreeSubstitutionCombination_coeff,h, show (0 : MvPolynomial σ K).coeff r.1 = 0 from rfl]
 
 /-- An augmented minor, with the polynomial evaluation row at row zero. -/
 noncomputable def degreeMinorOn (F : ι → MvPolynomial σ K) (q : ℕ) (rows : Finset (σ →₀ ℕ))
@@ -2683,7 +2683,7 @@ theorem degreeKernel_eq_span_minorsOn (F : ι → MvPolynomial σ K) (q : ℕ) (
   constructor
   · rintro ⟨hf,hh⟩
     have h := degreeCombination_eq_of_homogeneous q f hh
-    refine ⟨fun m => coeff m.1 f, ?_, h⟩
+    refine ⟨fun m => f.coeff m.1, ?_, h⟩
     exact (degreeCoefficientMatrixOn_mulVec_eq_zero_iff F q rows hrows _).mpr (h.symm ▸ hf)
   · rintro ⟨x,hx,rfl⟩
     exact ⟨(degreeCoefficientMatrixOn_mulVec_eq_zero_iff F q rows hrows x).mp hx,
@@ -2772,7 +2772,7 @@ theorem degreeMinorOn_has_integer_coefficients_of
     ∃ Ez : MvPolynomial ι ℤ, map (Int.castRingHom K) Ez = degreeMinorOn F q rows r c := by
   classical
   let Mz : Matrix rows (DegreeMonomial ι q) (MvPolynomial ι ℤ) :=
-    fun i m => C (coeff i.1 (bind₁ Fz (monomial m.1 1)))
+    fun i m => C ((bind₁ Fz (monomial m.1 1)).coeff i.1)
   let Az := (prependMatrixRow Mz r (fun m => monomial m.1 1)).submatrix id c
   refine ⟨Az.det, ?_⟩
   rw [RingHom.map_det]
@@ -2785,12 +2785,12 @@ theorem degreeMinorOn_has_integer_coefficients_of
   refine Fin.cases ?_ (fun k => ?_) i
   · simp [Az, prependMatrixRow, map_monomial]
   · have hc :
-        Int.castRingHom K (coeff (r k).1 (bind₁ Fz (monomial (c j).1 1))) =
-          coeff (r k).1 (degreeSubstitutionColumn F q (c j)) := by
+        Int.castRingHom K ((bind₁ Fz (monomial (c j).1 1)).coeff (r k).1) =
+          (degreeSubstitutionColumn F q (c j)).coeff (r k).1 := by
       rw [← coeff_map, map_bind₁]
       simp [degreeSubstitutionColumn, hF]
-    change map (Int.castRingHom K) (C (coeff (r k).1 (bind₁ Fz (monomial (c j).1 1)))) =
-      C (coeff (r k).1 (degreeSubstitutionColumn F q (c j)))
+    change map (Int.castRingHom K) (C ((bind₁ Fz (monomial (c j).1 1)).coeff (r k).1)) =
+      C ((degreeSubstitutionColumn F q (c j)).coeff (r k).1)
     rw [map_C, hc]
 
 end GraphTensorNetwork
@@ -2899,8 +2899,8 @@ theorem degreeCoefficientMatrixOn_map {σ ι : Type*} [Fintype ι]
     (degreeCoefficientMatrixOn F q rows).map f =
       degreeCoefficientMatrixOn (fun i => map f (F i)) q rows := by
   ext r m : 1
-  change f (coeff r.1 (bind₁ F (monomial m.1 1))) =
-    coeff r.1 (bind₁ (fun i => map f (F i)) (monomial m.1 1))
+  change f ((bind₁ F (monomial m.1 1)).coeff r.1) =
+    (bind₁ (fun i => map f (F i)) (monomial m.1 1)).coeff r.1
   rw [← coeff_map, map_bind₁]
   simp [map_monomial]
 
@@ -3212,13 +3212,13 @@ variable {V E : Type*} (G : GraphData V E) [Fintype V] [Fintype E]
 the exact vertex-block monomials and its columns are the exact-degree output monomials. -/
 noncomputable def integerCoefficientMatrix (q : ℕ) :
     Matrix (G.vertexBlockRows q) (DegreeMonomial G.OutputIndex q) ℤ :=
-  fun r m => coeff r.1 (bind₁ (G.contractionCoordinate ℤ) (monomial m.1 1))
+  fun r m => (bind₁ (G.contractionCoordinate ℤ) (monomial m.1 1)).coeff r.1
 
 theorem map_integerCoefficientMatrix {K : Type*} [Field K] (q : ℕ) :
     (G.integerCoefficientMatrix q).map (Int.castRingHom K) = G.coefficientMatrix K q := by
   ext r m : 1
-  change Int.castRingHom K (coeff r.1 (bind₁ (G.contractionCoordinate ℤ) (monomial m.1 1))) =
-    coeff r.1 (bind₁ (G.contractionCoordinate K) (monomial m.1 1))
+  change Int.castRingHom K ((bind₁ (G.contractionCoordinate ℤ) (monomial m.1 1)).coeff r.1) =
+    (bind₁ (G.contractionCoordinate K) (monomial m.1 1)).coeff r.1
   rw [← coeff_map, map_bind₁]
   simp [G.contractionCoordinate_map, map_monomial]
 
@@ -3639,7 +3639,12 @@ theorem leadingCoeff_finSuccEquiv_of_homogeneous {n d : ℕ} {f : MvPolynomial (
     apply totalDegree_eq_zero_iff_eq_C.mp
     exact (hf.finSuccEquiv_coeff_isHomogeneous d 0 (Nat.add_zero d)).totalDegree_le.antisymm (Nat.zero_le _)
   have hdn : g.natDegree = d := Polynomial.natDegree_eq_of_le_of_coeff_ne_zero hd
-    (by rw [hcoeff]; exact fun hz => he (by simpa using congrArg (coeff 0) hz))
+    (by
+      rw [hcoeff]
+      intro hz
+      apply he
+      simpa only [MvPolynomial.constantCoeff_C, map_zero] using
+        congrArg (MvPolynomial.constantCoeff (σ := Fin n) (R := K)) hz)
   rw [show (finSuccEquiv K n f) = g from rfl, Polynomial.leadingCoeff, hdn, hcoeff]
 
 /-- Projecting away from the first axis is integral on a homogeneous quotient
@@ -3713,7 +3718,7 @@ theorem homogeneous_bind_linear (F : σ → MvPolynomial τ K) (hF : ∀ i, (F i
     intro i _
     simpa using (hF i).pow (m i)
   have hd : m.degree = d := by rw [Finsupp.degree_eq_weight_one]; exact hf (mem_support_iff.mp hm)
-  simpa only [← Finsupp.degree_apply, hd] using hpow.C_mul (coeff m f)
+  simpa only [← Finsupp.degree_apply, hd] using hpow.C_mul (f.coeff m)
 
 /-- Degree-preserving substitution commutes with taking the homogeneous components. -/
 theorem homogeneousComponent_bind_linear (F : σ → MvPolynomial τ K)
@@ -3867,7 +3872,7 @@ theorem exists_linear_homogeneous_normalization [Infinite K] (n : ℕ)
       have hn := sub_ne_zero.mpr hab'
       have he := eq_C_of_isEmpty (a - b)
       rw [he] at hab hn
-      have hu : IsUnit (C (coeff 0 (a-b)) : MvPolynomial (Fin 0) K) := by
+      have hu : IsUnit (C ((a - b).coeff 0) : MvPolynomial (Fin 0) K) := by
         apply IsUnit.map C
         exact (isUnit_iff_ne_zero.mpr (fun hz => hn (hz ▸ map_zero _)))
       exact hI (I.eq_top_of_isUnit_mem hab hu)
@@ -4305,8 +4310,8 @@ theorem segre_anchor_algebraicIndependent {K : Type*} [Field K] (ref : ∀ v, κ
     exact Finset.sum_congr rfl fun d _ => anchorPullback_monomial ref d _
   ext d
   have hc (p : MvPolynomial (AnchorIndex ref) K) :
-      coeff (anchorPullbackExponent ref d) (∑ m ∈ p.support,
-        monomial (anchorPullbackExponent ref m) (p.coeff m)) = p.coeff d := by
+      (∑ m ∈ p.support,
+        monomial (anchorPullbackExponent ref m) (p.coeff m)).coeff (anchorPullbackExponent ref d) = p.coeff d := by
     simp only [coeff_sum]
     rw [Finset.sum_eq_single d]
     · simp
@@ -4315,7 +4320,7 @@ theorem segre_anchor_algebraicIndependent {K : Type*} [Field K] (ref : ∀ v, κ
       rw [coeff_monomial, if_neg hne]
     · intro hd
       simp [notMem_support_iff.mp hd]
-  exact (hc f).symm.trans ((congrArg (coeff (anchorPullbackExponent ref d))
+  exact (hc f).symm.trans ((congrArg (fun p => AddMonoidAlgebra.coeff p (anchorPullbackExponent ref d))
     ((H f).symm.trans (h.trans (H g)))).trans (hc g))
 
 omit [Nonempty V] in
